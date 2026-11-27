@@ -1,0 +1,77 @@
+# Sistema de inventario distribuido - SOA Práctica 4, Enunciado 5
+# Arranque de todo el sistema:  docker compose up --build
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: inventario-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"            # para conectarse con MongoDB Compass / mongosh desde el PC
+    volumes:
+      - mongo_data:/data/db                                  # persistencia de datos
+      - ./mongo-init:/docker-entrypoint-initdb.d:ro          # crea BD e índice único al iniciar por primera vez
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nodo1-alta:
+    build: ./nodo1-alta
+    container_name: nodo1-alta
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: inventario
+      NODO_ID: nodo1-alta
+    ports:
+      - "8001:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  nodo2-stock:
+    build: ./nodo2-stock
+    container_name: nodo2-stock
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: inventario
+      NODO_ID: nodo2-stock
+    ports:
+      - "8002:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  nodo3-consulta:
+    build: ./nodo3-consulta
+    container_name: nodo3-consulta
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: inventario
+      NODO_ID: nodo3-consulta
+    ports:
+      - "8003:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  nodo4-listado:
+    build: ./nodo4-listado
+    container_name: nodo4-listado
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: inventario
+      NODO_ID: nodo4-listado
+    ports:
+      - "8004:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo_data:      # volumen con nombre: sobrevive a "docker compose down" (NO usar "down -v")
